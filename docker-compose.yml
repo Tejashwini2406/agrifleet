@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: agriuser
+      POSTGRES_PASSWORD: agripass123
+      POSTGRES_DB: agrifleet
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - mosquitto
+    environment:
+      DATABASE_URL: postgresql://agriuser:agripass123@postgres:5432/agrifleet
+
+  mqtt-bridge:
+    build: ./mqtt-bridge
+    depends_on:
+      - backend
+      - postgres
+      - mosquitto
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+  mock-robot:
+    build: ./mock-robot
+    environment:
+      MQTT_BROKER: mosquitto
+      MQTT_PORT: 1883
+
+volumes:
+  postgres_data:
